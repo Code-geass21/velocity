@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Velocity logo">
+  <defs>
+    <linearGradient id="velocity-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+  </defs>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="url(#velocity-bg)" />
+  <path d="M36 12 L19 36 H31 L28 52 L45 28 H33 Z" fill="#FFFFFF" />
+</svg>
