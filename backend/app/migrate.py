@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import psycopg
+from psycopg.conninfo import make_conninfo
 
 logger = logging.getLogger("velocity.migrate")
 
@@ -13,12 +14,13 @@ MIGRATION_LOCK_KEY = 54310001
 
 
 def _build_conninfo() -> str:
-    host = os.environ["POSTGRES_HOST"]
-    port = os.environ.get("POSTGRES_PORT", "5432")
-    user = os.environ["POSTGRES_USER"]
-    password = os.environ["POSTGRES_PASSWORD"]
-    dbname = os.environ["POSTGRES_DB"]
-    return f"host={host} port={port} user={user} password={password} dbname={dbname}"
+    return make_conninfo(
+        host=os.environ["POSTGRES_HOST"],
+        port=os.environ.get("POSTGRES_PORT", "5432"),
+        user=os.environ["POSTGRES_USER"],
+        password=os.environ["POSTGRES_PASSWORD"],
+        dbname=os.environ["POSTGRES_DB"],
+    )
 
 
 def _default_migrations_dir() -> Path:
