@@ -1,0 +1,121 @@
+x-backend-env: &backend-env
+  TZ: ${APP_TIMEZONE:-Asia/Kolkata}
+  APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Kolkata}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: 5432
+  POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+  POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+  ADMIN_USERNAME: ${ADMIN_USERNAME:?ADMIN_USERNAME is required}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL is required}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+  UPLOAD_DIR: /data/uploads
+  BACKUP_APP_DIR: /data/backups
+  BACKUP_HOST_MOUNT: /mnt/host_backups
+  BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${APP_TIMEZONE:-Asia/Kolkata}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: velocity-backend:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+    volumes:
+      - uploads:/data/uploads
+      - backups:/data/backups
+      - ${BACKUP_HOST_DIR:?BACKUP_HOST_DIR is required}:/mnt/host_backups
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  worker:
+    image: velocity-backend:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *backend-env
+    volumes:
+      - uploads:/data/uploads
+      - backups:/data/backups
+      - ${BACKUP_HOST_DIR:?BACKUP_HOST_DIR is required}:/mnt/host_backups
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PUBLIC_PORT:-54310}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # --- Isolated test profile (run with: docker compose --profile test run --rm backend_test) ---
+  db_test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      TZ: ${APP_TIMEZONE:-Asia/Kolkata}
+      POSTGRES_USER: ${POSTGRES_USER:-velocity}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-velocity_test_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-velocity}_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend_test:
+    image: velocity-backend:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    profiles: ["test"]
+    command: ["pytest", "-v", "app/tests"]
+    environment:
+      <<: *backend-env
+      POSTGRES_HOST: db_test
+      POSTGRES_DB: ${POSTGRES_DB:-velocity}_test
+    depends_on:
+      db_test:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
+  backups:
