@@ -9,6 +9,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
+from app.api import auth as auth_api
+from app.api import users as users_api
 from app.config import get_settings
 from app.database import SessionLocal, check_db_connection
 from app.models.preference import UserPreference
@@ -94,6 +96,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Velocity API", version="0.1.0", lifespan=lifespan)
+app.include_router(auth_api.router)
+app.include_router(users_api.router)
 
 
 @app.middleware("http")

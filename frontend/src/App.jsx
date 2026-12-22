@@ -1,115 +1,57 @@
-import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
-import { useTheme } from "./hooks/useTheme.js";
-import { api } from "./utils/api.js";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useAuth } from "./hooks/useAuth.js";
+import Layout from "./components/Layout.jsx";
+import Login from "./pages/Login.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
+import Goals from "./pages/Goals.jsx";
+import GoalDetail from "./pages/GoalDetail.jsx";
+import LogEntry from "./pages/LogEntry.jsx";
+import History from "./pages/History.jsx";
+import Insights from "./pages/Insights.jsx";
+import Backups from "./pages/Backups.jsx";
+import ActivityLog from "./pages/ActivityLog.jsx";
+import Help from "./pages/Help.jsx";
+import Settings from "./pages/Settings.jsx";
+
+function ProtectedRoute({ children }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return <div className="center-screen">Loading Velocity…</div>;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  return children;
+}
 
 export default function App() {
-  const { resolved, toggleTheme } = useTheme();
-  const [health, setHealth] = useState({ state: "loading", data: null, error: null });
-
-  useEffect(() => {
-    let active = true;
-    api
-      .get("/health")
-      .then((res) => {
-        if (active) setHealth({ state: "ok", data: res.data, error: null });
-      })
-      .catch((err) => {
-        if (active) {
-          setHealth({
-            state: "error",
-            data: null,
-            error: err.response?.data?.detail || err.message,
-          });
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: "1.5rem",
-      }}
-    >
-      <section className="card" style={{ width: "100%", maxWidth: "480px" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: "1.25rem",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-            <img src="/logo.svg" alt="Velocity" width="40" height="40" />
-            <div>
-              <h1 style={{ margin: 0, fontSize: "1.35rem" }}>Velocity</h1>
-              <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>
-                Phase 1 — Foundation
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="btn"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-          >
-            {resolved === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-            <span>{resolved === "dark" ? "Light" : "Dark"}</span>
-          </button>
-        </div>
-
-        <p style={{ color: "var(--text-secondary)", lineHeight: 1.5, marginTop: 0 }}>
-          Local progress tracking stack is running behind Nginx.
-        </p>
-
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.65rem",
-            padding: "1rem",
-            borderRadius: "var(--radius-md)",
-            background: "var(--bg-subtle)",
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>
-              Backend &amp; Database
-            </span>
-            {health.state === "loading" && (
-              <span className="badge badge-neutral">Checking…</span>
-            )}
-            {health.state === "ok" && (
-              <span className="badge badge-ok">Connected</span>
-            )}
-            {health.state === "error" && (
-              <span className="badge badge-error">Unavailable</span>
-            )}
-          </div>
-
-          {health.state === "ok" && (
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.9rem" }}>
-              <span style={{ color: "var(--text-secondary)" }}>App Timezone</span>
-              <strong>{health.data.timezone}</strong>
-            </div>
-          )}
-
-          {health.state === "error" && (
-            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--danger)" }}>
-              {health.error}
-            </p>
-          )}
-        </div>
-      </section>
-    </main>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <Layout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="goals" element={<Goals />} />
+        <Route path="goals/:goalId" element={<GoalDetail />} />
+        <Route path="log" element={<LogEntry />} />
+        <Route path="history" element={<History />} />
+        <Route path="insights" element={<Insights />} />
+        <Route path="backups" element={<Backups />} />
+        <Route path="activity" element={<ActivityLog />} />
+        <Route path="help" element={<Help />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }

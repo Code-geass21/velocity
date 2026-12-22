@@ -1,18 +1,19 @@
-import { useEffect, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useState } from "react";
 
 const STORAGE_KEY = "velocity_theme";
+const ThemeContext = createContext(null);
 
 function resolveTheme(preference) {
   if (preference === "light" || preference === "dark") {
     return preference;
   }
   return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  ? "dark"
+  : "light";
 }
 
-export function useTheme() {
-  const [preference, setPreference] = useState(
+export function ThemeProvider({ children }) {
+  const [preference, setPreferenceState] = useState(
     () => localStorage.getItem(STORAGE_KEY) || "system"
   );
   const [resolved, setResolved] = useState(() => resolveTheme(preference));
@@ -32,9 +33,32 @@ export function useTheme() {
     return () => media.removeEventListener("change", apply);
   }, [preference]);
 
-  const toggleTheme = () => {
-    setPreference((prev) => (resolveTheme(prev) === "dark" ? "light" : "dark"));
-  };
+  const setPreference = useCallback((next) => {
+    if (next === "light" || next === "dark" || next === "system") {
+      setPreferenceState(next);
+    }
+  }, []);
 
-  return { preference, resolved, setPreference, toggleTheme };
+  const toggleTheme = useCallback(() => {
+    let nextValue = "dark";
+    setPreferenceState((prev) => {
+      nextValue = resolveTheme(prev) === "dark" ? "light" : "dark";
+      return nextValue;
+    });
+    return nextValue;
+  }, []);
+
+  return createElement(
+    ThemeContext.Provider,
+    { value: { preference, resolved, setPreference, toggleTheme } },
+    children
+  );
+}
+
+export function useTheme() {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) {
+    throw new Error("useTheme must be used inside ThemeProvider");
+  }
+  return ctx;
 }
